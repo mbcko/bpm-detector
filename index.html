@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="cs">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BPM Detector</title>
+  <title>Audio nástroje</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -15,18 +15,18 @@
     body {
       display: flex;
       justify-content: center;
-      align-items: center;
+      align-items: flex-start;
       min-height: 100vh;
       margin: 0;
-      padding: 16px;
+      padding: 24px 16px;
     }
 
     .card {
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid #1e293b;
       border-radius: 16px;
       padding: 24px;
-      max-width: 520px;
+      max-width: 860px;
       width: 100%;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
     }
@@ -40,6 +40,45 @@
     p.description {
       margin-top: 0;
       color: #cbd5e1;
+      margin-bottom: 20px;
+    }
+
+    .tool-switcher {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .tool-button {
+      border: 1px solid #334155;
+      background: #0b1224;
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    .tool-button.active {
+      background: #312e81;
+      color: #eef2ff;
+      border-color: #6366f1;
+    }
+
+    .tool-panel {
+      display: none;
+      border-top: 1px solid #1e293b;
+      padding-top: 18px;
+    }
+
+    .tool-panel.active {
+      display: block;
+    }
+
+    .tool-title {
+      font-size: 1.2rem;
+      margin: 0 0 14px;
     }
 
     label {
@@ -48,14 +87,27 @@
       margin-bottom: 8px;
     }
 
-    input[type="file"] {
+    input[type="file"],
+    input[type="number"] {
       width: 100%;
+      box-sizing: border-box;
       padding: 10px;
-      border: 1px dashed #334155;
+      border: 1px solid #334155;
       border-radius: 12px;
       background: #0b1224;
       color: #e2e8f0;
+      margin-bottom: 14px;
+    }
+
+    input[type="file"] {
+      border-style: dashed;
       cursor: pointer;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
     }
 
     .result {
@@ -70,6 +122,7 @@
     .result strong {
       display: block;
       font-size: 1.1rem;
+      margin-bottom: 6px;
     }
 
     .hint {
@@ -87,66 +140,196 @@
       color: #fca5a5;
       font-weight: 600;
     }
+
+    .timeline-wrap {
+      margin-top: 16px;
+    }
+
+    .timeline {
+      position: relative;
+      width: 100%;
+      height: 52px;
+      border-radius: 12px;
+      background: #111827;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+
+    .timeline-base {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, #1e293b 0%, #0f172a 100%);
+    }
+
+    .timeline-block {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-right: 1px solid rgba(255, 255, 255, 0.2);
+      border-left: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .timeline-block.keep {
+      background: rgba(248, 250, 252, 0.18);
+    }
+
+    .timeline-block.trim {
+      background: rgba(253, 186, 116, 0.5);
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      display: inline-block;
+      border-radius: 3px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .dot.keep {
+      background: rgba(248, 250, 252, 0.4);
+    }
+
+    .dot.trim {
+      background: rgba(253, 186, 116, 0.85);
+    }
+
+    .silence-list {
+      margin-top: 12px;
+      padding-left: 20px;
+      color: #cbd5e1;
+    }
+
+    .silence-list li { margin-bottom: 6px; }
   </style>
 </head>
 <body>
   <main class="card">
-    <h1>BPM Detector</h1>
-    <p class="description">Upload an MP3 file to estimate the tempo (beats per minute) of your track.</p>
+    <h1>Audio nástroje</h1>
+    <p class="description">Vyberte nástroj: detekce BPM nebo analýza pauz v souboru WAV.</p>
 
-    <div>
-      <label for="audio">Choose an MP3 file</label>
-      <input type="file" id="audio" accept="audio/mpeg" />
+    <div class="tool-switcher" role="tablist" aria-label="Výběr nástroje">
+      <button class="tool-button active" data-tool="bpm" role="tab" aria-selected="true">BPM Detector</button>
+      <button class="tool-button" data-tool="silence" role="tab" aria-selected="false">Detektor pauz (WAV)</button>
     </div>
 
-    <div id="status" class="result" aria-live="polite">
-      <strong>Status</strong>
-      <div id="message">Waiting for a file...</div>
-    </div>
+    <section id="tool-bpm" class="tool-panel active" role="tabpanel">
+      <h2 class="tool-title">BPM Detector</h2>
+      <label for="audio-bpm">Vyberte MP3 soubor</label>
+      <input type="file" id="audio-bpm" accept="audio/mpeg" />
 
-    <p class="hint">Processing happens locally in your browser using the Web Audio API.</p>
+      <div id="bpm-status" class="result" aria-live="polite">
+        <strong>Status</strong>
+        <div id="bpm-message">Čekám na soubor…</div>
+      </div>
+      <p class="hint">Zpracování probíhá lokálně v prohlížeči přes Web Audio API.</p>
+    </section>
+
+    <section id="tool-silence" class="tool-panel" role="tabpanel">
+      <h2 class="tool-title">Detektor souvislých bloků ticha (WAV)</h2>
+      <label for="audio-silence">Vyberte WAV soubor</label>
+      <input type="file" id="audio-silence" accept="audio/wav,.wav" />
+
+      <div class="form-grid">
+        <div>
+          <label for="min-pause">Minimální délka pauzy (s)</label>
+          <input type="number" id="min-pause" min="0.05" step="0.05" value="0.5" />
+        </div>
+        <div>
+          <label for="target-pause">Cílová délka pauzy (s)</label>
+          <input type="number" id="target-pause" min="0.05" step="0.05" value="0.25" />
+        </div>
+      </div>
+
+      <div id="silence-status" class="result" aria-live="polite">
+        <strong>Status</strong>
+        <div id="silence-message">Nahrajte WAV a nastavte parametry.</div>
+      </div>
+
+      <div class="timeline-wrap">
+        <div id="silence-timeline" class="timeline" aria-label="Časová osa souboru">
+          <div class="timeline-base"></div>
+        </div>
+        <div class="legend">
+          <span><span class="dot keep"></span>pauza splňuje minimum</span>
+          <span><span class="dot trim"></span>pauza vhodná ke zkrácení na cíl</span>
+        </div>
+      </div>
+
+      <ol id="silence-list" class="silence-list"></ol>
+      <p class="hint">Barevně označené úseky ukazují, kde je ticho. Oranžové bloky jsou kandidáti na zkrácení.</p>
+    </section>
   </main>
 
   <script>
-    const fileInput = document.getElementById('audio');
-    const statusBox = document.getElementById('status');
-    const messageEl = document.getElementById('message');
-
     const MIN_BPM = 60;
     const MAX_BPM = 200;
 
-    const setMessage = (text, variant = '') => {
-      messageEl.textContent = text;
-      statusBox.className = `result ${variant}`.trim();
+    const toolButtons = Array.from(document.querySelectorAll('.tool-button'));
+    const panels = {
+      bpm: document.getElementById('tool-bpm'),
+      silence: document.getElementById('tool-silence')
     };
 
-    fileInput.addEventListener('change', async (event) => {
+    toolButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const tool = button.dataset.tool;
+        toolButtons.forEach((item) => {
+          const active = item === button;
+          item.classList.toggle('active', active);
+          item.setAttribute('aria-selected', String(active));
+        });
+
+        Object.entries(panels).forEach(([name, panel]) => {
+          panel.classList.toggle('active', name === tool);
+        });
+      });
+    });
+
+    // BPM tool
+    const bpmInput = document.getElementById('audio-bpm');
+    const bpmStatus = document.getElementById('bpm-status');
+    const bpmMessage = document.getElementById('bpm-message');
+
+    const setBpmMessage = (text, variant = '') => {
+      bpmMessage.textContent = text;
+      bpmStatus.className = `result ${variant}`.trim();
+    };
+
+    bpmInput.addEventListener('change', async (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
 
-      setMessage('Loading file...', 'loading');
+      setBpmMessage('Načítám soubor…', 'loading');
       try {
-        const bpm = await analyzeFile(file);
+        const bpm = await analyzeBpmFile(file);
         if (bpm) {
-          setMessage(`Estimated tempo: ${bpm.toFixed(1)} BPM`);
+          setBpmMessage(`Odhadované tempo: ${bpm.toFixed(1)} BPM`);
         } else {
-          setMessage('Could not detect a clear tempo. Try another track.', 'error');
+          setBpmMessage('Nepodařilo se najít jasné tempo. Zkuste jinou skladbu.', 'error');
         }
       } catch (error) {
         console.error(error);
-        setMessage('Something went wrong while analyzing the file.', 'error');
+        setBpmMessage('Při analýze souboru došlo k chybě.', 'error');
       }
     });
 
-    async function analyzeFile(file) {
-      const arrayBuffer = await file.arrayBuffer();
-      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+    async function analyzeBpmFile(file) {
+      const audioBuffer = await decodeAudioFile(file);
       const channelData = audioBuffer.numberOfChannels > 1
         ? averageChannels(audioBuffer)
         : audioBuffer.getChannelData(0);
 
-      const envelope = buildAmplitudeEnvelope(channelData, audioBuffer.sampleRate);
+      const envelope = buildAmplitudeEnvelope(channelData);
       return detectTempoFromEnvelope(envelope, audioBuffer.sampleRate);
     }
 
@@ -163,7 +346,7 @@
       return mix;
     }
 
-    function buildAmplitudeEnvelope(samples, sampleRate) {
+    function buildAmplitudeEnvelope(samples) {
       const frameSize = 1024;
       const hopSize = 512;
       const envelope = [];
@@ -177,12 +360,10 @@
         envelope.push(Math.sqrt(sum / frameSize));
       }
 
-      // Normalize and remove DC offset
-      const mean = envelope.reduce((acc, v) => acc + v, 0) / envelope.length;
-      const normalized = envelope.map((v) => v - mean);
-
-      const max = Math.max(...normalized.map((v) => Math.abs(v))) || 1;
-      return normalized.map((v) => v / max);
+      const mean = envelope.reduce((acc, value) => acc + value, 0) / envelope.length;
+      const normalized = envelope.map((value) => value - mean);
+      const max = Math.max(...normalized.map((value) => Math.abs(value))) || 1;
+      return normalized.map((value) => value / max);
     }
 
     function detectTempoFromEnvelope(envelope, sampleRate) {
@@ -216,6 +397,165 @@
       if (tempo < MIN_BPM / 2) return tempo * 2;
       if (tempo > MAX_BPM * 2) return tempo / 2;
       return tempo;
+    }
+
+    // Silence tool
+    const silenceInput = document.getElementById('audio-silence');
+    const minPauseInput = document.getElementById('min-pause');
+    const targetPauseInput = document.getElementById('target-pause');
+    const silenceStatus = document.getElementById('silence-status');
+    const silenceMessage = document.getElementById('silence-message');
+    const timelineEl = document.getElementById('silence-timeline');
+    const silenceListEl = document.getElementById('silence-list');
+
+    let selectedSilenceFile = null;
+
+    const setSilenceMessage = (text, variant = '') => {
+      silenceMessage.textContent = text;
+      silenceStatus.className = `result ${variant}`.trim();
+    };
+
+    const triggerSilenceAnalysis = async () => {
+      if (!selectedSilenceFile) return;
+
+      const minPause = Number(minPauseInput.value);
+      const targetPause = Number(targetPauseInput.value);
+
+      if (!Number.isFinite(minPause) || !Number.isFinite(targetPause) || minPause <= 0 || targetPause <= 0) {
+        setSilenceMessage('Zadejte platné kladné hodnoty pro délky pauz.', 'error');
+        return;
+      }
+
+      if (targetPause > minPause) {
+        setSilenceMessage('Cílová délka pauzy by měla být menší nebo rovna minimální délce.', 'error');
+        return;
+      }
+
+      setSilenceMessage('Analyzuji WAV soubor…', 'loading');
+      clearTimeline();
+      silenceListEl.innerHTML = '';
+
+      try {
+        const audioBuffer = await decodeAudioFile(selectedSilenceFile);
+        const monoData = audioBuffer.numberOfChannels > 1
+          ? averageChannels(audioBuffer)
+          : audioBuffer.getChannelData(0);
+
+        const silentBlocks = detectSilentBlocks(monoData, audioBuffer.sampleRate, minPause);
+        renderSilentBlocks(silentBlocks, audioBuffer.duration, targetPause);
+      } catch (error) {
+        console.error(error);
+        setSilenceMessage('Při analýze WAV souboru došlo k chybě.', 'error');
+      }
+    };
+
+    silenceInput.addEventListener('change', () => {
+      selectedSilenceFile = silenceInput.files?.[0] || null;
+      if (!selectedSilenceFile) {
+        setSilenceMessage('Nahrajte WAV a nastavte parametry.');
+        clearTimeline();
+        silenceListEl.innerHTML = '';
+        return;
+      }
+      triggerSilenceAnalysis();
+    });
+
+    minPauseInput.addEventListener('input', triggerSilenceAnalysis);
+    targetPauseInput.addEventListener('input', triggerSilenceAnalysis);
+
+    async function decodeAudioFile(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+      await audioContext.close();
+      return audioBuffer;
+    }
+
+    function detectSilentBlocks(samples, sampleRate, minPauseSeconds) {
+      const windowSeconds = 0.02;
+      const windowSize = Math.max(1, Math.floor(sampleRate * windowSeconds));
+      const minSamples = Math.floor(minPauseSeconds * sampleRate);
+
+      let peak = 0;
+      for (let i = 0; i < samples.length; i++) {
+        peak = Math.max(peak, Math.abs(samples[i]));
+      }
+      const silenceThreshold = Math.max(0.003, peak * 0.025);
+
+      const blocks = [];
+      let blockStart = null;
+
+      for (let i = 0; i < samples.length; i += windowSize) {
+        const end = Math.min(samples.length, i + windowSize);
+        let sum = 0;
+        for (let j = i; j < end; j++) {
+          sum += Math.abs(samples[j]);
+        }
+        const avgAmplitude = sum / (end - i);
+        const isSilent = avgAmplitude < silenceThreshold;
+
+        if (isSilent && blockStart === null) {
+          blockStart = i;
+        } else if (!isSilent && blockStart !== null) {
+          const blockEnd = i;
+          if (blockEnd - blockStart >= minSamples) {
+            blocks.push({ start: blockStart / sampleRate, end: blockEnd / sampleRate });
+          }
+          blockStart = null;
+        }
+      }
+
+      if (blockStart !== null) {
+        const blockEnd = samples.length;
+        if (blockEnd - blockStart >= minSamples) {
+          blocks.push({ start: blockStart / sampleRate, end: blockEnd / sampleRate });
+        }
+      }
+
+      return blocks;
+    }
+
+    function renderSilentBlocks(blocks, duration, targetPause) {
+      if (!blocks.length) {
+        setSilenceMessage('Nebyl nalezen žádný souvislý blok ticha podle zadaného minima.');
+        return;
+      }
+
+      const candidates = blocks.filter((block) => (block.end - block.start) > targetPause);
+      const totalReducible = candidates
+        .reduce((sum, block) => sum + (block.end - block.start - targetPause), 0);
+
+      setSilenceMessage(
+        `Nalezeno ${blocks.length} pauz. Potenciálně zkrátitelných: ${candidates.length}. Úspora: ${totalReducible.toFixed(2)} s.`
+      );
+
+      blocks.forEach((block, index) => {
+        const blockDuration = block.end - block.start;
+        const leftPct = (block.start / duration) * 100;
+        const widthPct = ((block.end - block.start) / duration) * 100;
+        const reducible = blockDuration > targetPause;
+
+        const marker = document.createElement('div');
+        marker.className = `timeline-block ${reducible ? 'trim' : 'keep'}`;
+        marker.style.left = `${leftPct}%`;
+        marker.style.width = `${Math.max(widthPct, 0.25)}%`;
+        marker.title = `Pauza ${index + 1}: ${formatTime(block.start)} – ${formatTime(block.end)} (${blockDuration.toFixed(2)} s)`;
+        timelineEl.appendChild(marker);
+
+        const item = document.createElement('li');
+        item.textContent = `Pauza ${index + 1}: ${formatTime(block.start)}–${formatTime(block.end)} (${blockDuration.toFixed(2)} s)${reducible ? ` → možné zkrátit na ${targetPause.toFixed(2)} s` : ''}`;
+        silenceListEl.appendChild(item);
+      });
+    }
+
+    function clearTimeline() {
+      timelineEl.querySelectorAll('.timeline-block').forEach((node) => node.remove());
+    }
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${String(mins).padStart(2, '0')}:${secs.toFixed(2).padStart(5, '0')}`;
     }
   </script>
 </body>
